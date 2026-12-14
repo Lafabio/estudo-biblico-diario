@@ -7,6 +7,7 @@ import multer from 'multer';
 import {
   BIBLIA_DIR,
   ensureDirectories,
+  isSupabaseEnabled,
   getBibleData,
   saveBibleData,
   getStudies,
@@ -46,21 +47,29 @@ const upload = multer({
   limits: { fileSize: 150 * 1024 * 1024 },
 });
 
-async function scanBibliaFolderIfNeeded() {
-  const existing = getBibleData();
+function listBibliaFolder() {
+  try {
+    if (!fs.existsSync(BIBLIA_DIR)) return [];
+    return fs
+      .readdirSync(BIBLIA_DIR)
+      .filter((f) => /\.(pdf|json|csv|txt|md)$/i.test(f));
+  } catch {
+    return [];
+  }
+}
+
+async function getActiveBible() {
+  const existing = await getBibleData();
   if (existing && existing.sourceFile !== 'sample') {
     return existing;
   }
 
-  const files = fs
-    .readdirSync(BIBLIA_DIR)
-    .filter((f) => /\.(pdf|json|csv|txt|md)$/i.test(f));
-
+  const files = listBibliaFolder();
   if (files.length > 0) {
     const targetPath = path.join(BIBLIA_DIR, files[0]);
     try {
       const parsed = await parseBibleFile(targetPath);
-      saveBibleData(parsed);
+      await saveBibleData(parsed);
       return parsed;
     } catch (err) {
       console.error('Erro ao ler arquivo em biblia/:', err.message);
@@ -69,67 +78,68 @@ async function scanBibliaFolderIfNeeded() {
 
   if (!existing) {
     const sample = getSampleBible();
-    saveBibleData(sample);
+    await saveBibleData(sample);
     return sample;
   }
 
   return existing;
 }
 
-function getActiveBible() {
-  return getBibleData() || getSampleBible();
-}
-
-function findStudyById(studyId) {
-  const studies = getStudies();
+async function findStudyById(studyId) {
+  const studies = await getStudies();
   return studies.find((s) => s.id === studyId) || null;
 }
 
-// Initial bootstrap
-await scanBibliaFolderIfNeeded();
+function getRequestApiKey(req) {
+  return req.headers['x-gemini-api-key']?.toString().trim() || process.env.GEMINI_API_KEY?.trim() || '';
+}
 
-app.get('/api/state', (req, res) => {
-  const bible = getActiveBible();
-  const plan = getReadingPlan();
-  const settings = getSettings();
-  const memory = getMemory();
-  const studies = getStudies();
-  const dailyPassage = getDailyPassage(bible, plan);
-  const existingStudy = dailyPassage ? findStudyById(dailyPassage.id) : null;
+app.get('/api/state', async (req, res) => {
+  try {
+    const bible = await getActiveBible();
+    const plan = await getReadingPlan();
+    const settings = await getSettings();
+    const memory = await getMemory();
+    const studies = await getStudies();
+    const dailyPassage = getDailyPassage(bible, plan);
+    const existingStudy = dailyPassage ? await findStudyById(dailyPassage.id) : null;
+    const bibliaFiles = listBibliaFolder();
 
-  const bibliaFiles = fs
-    .readdirSync(BIBLIA_DIR)
-    .filter((f) => /\.(pdf|json|csv|txt|md)$/i.test(f));
-
-  res.json({
-    hasApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
-    geminiModel: settings.geminiModel || process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-    bibleMeta: {
-      versionName: bible.versionName,
-      sourceFile: bible.sourceFile,
-      totalBooks: bible.totalBooks,
-      totalChapters: bible.totalChapters,
-      totalVerses: bible.totalVerses,
-      books: bible.books.map((b) => ({
-        name: b.name,
-        chaptersCount: b.chapters.length,
-        chapters: b.chapters.map((c) => c.chapter),
-      })),
-    },
-    bibliaFiles,
-    plan,
-    dailyPassage,
-    existingStudy,
-    studiesCount: studies.length,
-    memoryStats: {
-      jehovahQualities: memory.jehovahQualities.length,
-      principles: memory.principles.length,
-      lessons: memory.lessons.length,
-      characters: memory.characters.length,
-      correlations: memory.correlations.length,
-      userNotes: memory.userNotes.length,
-    },
-  });
+    res.json({
+      hasApiKey: Boolean(getRequestApiKey(req)),
+      storageMode: isSupabaseEnabled ? 'supabase' : 'local',
+      isCloud: Boolean(process.env.VERCEL),
+      geminiModel: settings.geminiModel || process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+      bibleMeta: {
+        versionName: bible.versionName,
+        sourceFile: bible.sourceFile,
+        totalBooks: bible.totalBooks,
+        totalChapters: bible.totalChapters,
+        totalVerses: bible.totalVerses,
+        books: bible.books.map((b) => ({
+          name: b.name,
+          chaptersCount: b.chapters.length,
+          chapters: b.chapters.map((c) => c.chapter),
+        })),
+      },
+      bibliaFiles,
+      plan,
+      dailyPassage,
+      existingStudy,
+      studiesCount: studies.length,
+      memoryStats: {
+        jehovahQualities: memory.jehovahQualities.length,
+        principles: memory.principles.length,
+        lessons: memory.lessons.length,
+        characters: memory.characters.length,
+        correlations: memory.correlations.length,
+        userNotes: memory.userNotes.length,
+      },
+    });
+  } catch (err) {
+    console.error('Erro em /api/state:', err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.post('/api/bible/upload', upload.single('file'), async (req, res) => {
@@ -151,10 +161,10 @@ app.post('/api/bible/upload', upload.single('file'), async (req, res) => {
       });
     }
 
-    saveBibleData(parsed);
-    const plan = getReadingPlan();
+    await saveBibleData(parsed);
+    const plan = await getReadingPlan();
     plan.currentIndex = 0;
-    saveReadingPlan(plan);
+    await saveReadingPlan(plan);
 
     res.json({
       ok: true,
@@ -170,9 +180,7 @@ app.post('/api/bible/upload', upload.single('file'), async (req, res) => {
 
 app.post('/api/bible/scan', async (req, res) => {
   try {
-    const files = fs
-      .readdirSync(BIBLIA_DIR)
-      .filter((f) => /\.(pdf|json|csv|txt|md)$/i.test(f));
+    const files = listBibliaFolder();
 
     if (files.length === 0) {
       return res.status(404).json({
@@ -185,11 +193,11 @@ app.post('/api/bible/scan', async (req, res) => {
       : files[0];
 
     const parsed = await parseBibleFile(path.join(BIBLIA_DIR, chosen));
-    saveBibleData(parsed);
+    await saveBibleData(parsed);
 
-    const plan = getReadingPlan();
+    const plan = await getReadingPlan();
     plan.currentIndex = 0;
-    saveReadingPlan(plan);
+    await saveReadingPlan(plan);
 
     res.json({
       ok: true,
@@ -200,34 +208,34 @@ app.post('/api/bible/scan', async (req, res) => {
   }
 });
 
-app.post('/api/passage/select', (req, res) => {
+app.post('/api/passage/select', async (req, res) => {
   const { bookName, startChapter, endChapter } = req.body || {};
-  const bible = getActiveBible();
+  const bible = await getActiveBible();
   const passage = getPassageByRange(bible, { bookName, startChapter, endChapter });
   if (!passage) {
     return res.status(404).json({ error: 'Trecho não encontrado na Bíblia carregada.' });
   }
-  const existingStudy = findStudyById(passage.id);
+  const existingStudy = await findStudyById(passage.id);
   res.json({ passage, existingStudy });
 });
 
-app.post('/api/plan/config', (req, res) => {
-  const plan = getReadingPlan();
+app.post('/api/plan/config', async (req, res) => {
+  const plan = await getReadingPlan();
   if (req.body?.chaptersPerDay !== undefined) {
     plan.chaptersPerDay = Math.max(1, Math.min(10, Number(req.body.chaptersPerDay) || 2));
   }
   if (req.body?.currentIndex !== undefined) {
     plan.currentIndex = Math.max(0, Number(req.body.currentIndex) || 0);
   }
-  saveReadingPlan(plan);
-  const bible = getActiveBible();
+  await saveReadingPlan(plan);
+  const bible = await getActiveBible();
   const dailyPassage = getDailyPassage(bible, plan);
   res.json({ ok: true, plan, dailyPassage });
 });
 
-app.post('/api/plan/advance', (req, res) => {
-  const bible = getActiveBible();
-  const plan = getReadingPlan();
+app.post('/api/plan/advance', async (req, res) => {
+  const bible = await getActiveBible();
+  const plan = await getReadingPlan();
   const current = getDailyPassage(bible, plan);
 
   if (current) {
@@ -236,17 +244,17 @@ app.post('/api/plan/advance', (req, res) => {
     }
     plan.currentIndex =
       current.endIndex >= current.totalChapters ? 0 : current.endIndex;
-    saveReadingPlan(plan);
+    await saveReadingPlan(plan);
   }
 
   const nextPassage = getDailyPassage(bible, plan);
-  const existingStudy = nextPassage ? findStudyById(nextPassage.id) : null;
+  const existingStudy = nextPassage ? await findStudyById(nextPassage.id) : null;
   res.json({ ok: true, plan, dailyPassage: nextPassage, existingStudy });
 });
 
-app.get('/api/schedule/two-year', (req, res) => {
+app.get('/api/schedule/two-year', async (req, res) => {
   const schedule = generateTwoYearSchedule();
-  const plan = getReadingPlan();
+  const plan = await getReadingPlan();
   const completed = new Set(plan.twoYearCompletedDays || []);
   const dates = plan.twoYearDates || {};
   res.json({
@@ -261,9 +269,9 @@ app.get('/api/schedule/two-year', (req, res) => {
   });
 });
 
-app.post('/api/schedule/two-year/toggle', (req, res) => {
+app.post('/api/schedule/two-year/toggle', async (req, res) => {
   const { day, done, date } = req.body || {};
-  const plan = getReadingPlan();
+  const plan = await getReadingPlan();
   const set = new Set(plan.twoYearCompletedDays || []);
   if (done !== undefined) {
     if (done) set.add(Number(day));
@@ -274,11 +282,11 @@ app.post('/api/schedule/two-year/toggle', (req, res) => {
     plan.twoYearDates = plan.twoYearDates || {};
     plan.twoYearDates[Number(day)] = String(date);
   }
-  saveReadingPlan(plan);
+  await saveReadingPlan(plan);
   res.json({ ok: true, completedCount: set.size });
 });
 
-app.post('/api/passage/manual', (req, res) => {
+app.post('/api/passage/manual', async (req, res) => {
   const { reference, text } = req.body || {};
   if (!reference || !text) {
     return res.status(400).json({ error: 'Informe a referência e o texto do trecho.' });
@@ -294,7 +302,7 @@ app.post('/api/passage/manual', (req, res) => {
     chapters: [{ bookName: reference.trim(), chapter: '', verses }],
     fullText: `### ${reference.trim()}\n` + verses.map((v) => `${v.verse} ${v.text}`).join('\n'),
   };
-  const existingStudy = findStudyById(passage.id);
+  const existingStudy = await findStudyById(passage.id);
   res.json({ passage, existingStudy });
 });
 
@@ -305,12 +313,13 @@ app.post('/api/study/analyze', async (req, res) => {
       return res.status(400).json({ error: 'Trecho e referência são obrigatórios.' });
     }
 
-    const settings = getSettings();
+    const settings = await getSettings();
     const analysis = await analyzePassageWithGemini({
       reference,
       fullText,
       metadata,
       model: settings.geminiModel,
+      apiKey: getRequestApiKey(req),
     });
 
     const study = {
@@ -320,11 +329,11 @@ app.post('/api/study/analyze', async (req, res) => {
       analysis,
     };
 
-    const studies = getStudies().filter((s) => s.id !== study.id);
+    const studies = (await getStudies()).filter((s) => s.id !== study.id);
     studies.unshift(study);
-    saveStudies(studies);
+    await saveStudies(studies);
 
-    const memory = indexStudyIntoMemory(study);
+    const memory = await indexStudyIntoMemory(study);
 
     res.json({ ok: true, study, memory });
   } catch (err) {
@@ -335,26 +344,26 @@ app.post('/api/study/analyze', async (req, res) => {
   }
 });
 
-app.get('/api/studies', (req, res) => {
-  res.json({ studies: getStudies() });
+app.get('/api/studies', async (req, res) => {
+  res.json({ studies: await getStudies() });
 });
 
-app.get('/api/memory', (req, res) => {
+app.get('/api/memory', async (req, res) => {
   const q = String(req.query.q || '').trim();
-  const memory = getMemory();
+  const memory = await getMemory();
   if (!q) {
     return res.json({ memory });
   }
-  const relevant = retrieveRelevantMemory(q, 30);
+  const relevant = await retrieveRelevantMemory(q, 30);
   res.json({ memory, relevant });
 });
 
-app.post('/api/memory/note', (req, res) => {
+app.post('/api/memory/note', async (req, res) => {
   const { reference, thought, category, tags } = req.body || {};
   if (!thought || !thought.trim()) {
     return res.status(400).json({ error: 'Escreva um pensamento ou anotação.' });
   }
-  const note = addUserNoteToMemory({
+  const note = await addUserNoteToMemory({
     reference,
     thought: thought.trim(),
     category: category || 'pensamento',
@@ -369,12 +378,13 @@ app.post('/api/memory/complement', async (req, res) => {
     if (!thought || !thought.trim()) {
       return res.status(400).json({ error: 'Digite seu pensamento ou situação.' });
     }
-    const settings = getSettings();
+    const settings = await getSettings();
     const reply = await complementThoughtWithGemini({
       thought: thought.trim(),
       currentReference,
       currentText,
       model: settings.geminiModel,
+      apiKey: getRequestApiKey(req),
     });
     res.json({ ok: true, reply });
   } catch (err) {
@@ -384,8 +394,8 @@ app.post('/api/memory/complement', async (req, res) => {
   }
 });
 
-app.get('/api/chat/:studyId', (req, res) => {
-  const chats = getChats();
+app.get('/api/chat/:studyId', async (req, res) => {
+  const chats = await getChats();
   const studyId = decodeURIComponent(req.params.studyId || 'general');
   res.json({ messages: chats[studyId] || [] });
 });
@@ -397,10 +407,10 @@ app.post('/api/chat', async (req, res) => {
       return res.status(400).json({ error: 'Mensagem vazia.' });
     }
 
-    const chats = getChats();
+    const chats = await getChats();
     const history = chats[studyId] || [];
-    const currentStudy = findStudyById(studyId);
-    const settings = getSettings();
+    const currentStudy = await findStudyById(studyId);
+    const settings = await getSettings();
 
     const reply = await chatWithGemini({
       message: message.trim(),
@@ -408,6 +418,7 @@ app.post('/api/chat', async (req, res) => {
       currentPassage,
       currentStudy,
       model: settings.geminiModel,
+      apiKey: getRequestApiKey(req),
     });
 
     const updatedHistory = [
@@ -416,7 +427,7 @@ app.post('/api/chat', async (req, res) => {
       { role: 'model', text: reply, timestamp: new Date().toISOString() },
     ];
     chats[studyId] = updatedHistory;
-    saveChats(chats);
+    await saveChats(chats);
 
     res.json({ ok: true, reply, messages: updatedHistory });
   } catch (err) {
@@ -427,17 +438,17 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
-app.post('/api/settings', (req, res) => {
+app.post('/api/settings', async (req, res) => {
   const { apiKey, geminiModel } = req.body || {};
-  const settings = getSettings();
+  const settings = await getSettings();
 
   if (geminiModel) {
     settings.geminiModel = geminiModel.trim();
     process.env.GEMINI_MODEL = settings.geminiModel;
   }
-  saveSettings(settings);
+  await saveSettings(settings);
 
-  if (apiKey && apiKey.trim()) {
+  if (apiKey && apiKey.trim() && !process.env.VERCEL) {
     const cleanKey = apiKey.trim();
     process.env.GEMINI_API_KEY = cleanKey;
 
@@ -453,20 +464,24 @@ app.post('/api/settings', (req, res) => {
 
   res.json({
     ok: true,
-    hasApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    hasApiKey: Boolean(getRequestApiKey(req) || (apiKey && apiKey.trim())),
     geminiModel: settings.geminiModel,
   });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`\nEstudo Bíblico Diário rodando!`);
-  console.log(`  Local:   http://localhost:${PORT}`);
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) {
-    for (const net of nets[name] || []) {
-      if (net.family === 'IPv4' && !net.internal) {
-        console.log(`  Tablet/Rede Wi-Fi: http://${net.address}:${PORT}`);
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`\nEstudo Bíblico Diário rodando! (${isSupabaseEnabled ? 'Supabase' : 'Local JSON'})`);
+    console.log(`  Local:   http://localhost:${PORT}`);
+    const nets = os.networkInterfaces();
+    for (const name of Object.keys(nets)) {
+      for (const net of nets[name] || []) {
+        if (net.family === 'IPv4' && !net.internal) {
+          console.log(`  Tablet/Rede Wi-Fi: http://${net.address}:${PORT}`);
+        }
       }
     }
-  }
-});
+  });
+}
+
+export default app;

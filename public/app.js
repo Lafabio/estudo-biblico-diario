@@ -76,7 +76,12 @@ function escapeHtml(str) {
 }
 
 async function api(url, options = {}) {
-  const res = await fetch(url, options);
+  const savedKey = localStorage.getItem('gemini_api_key') || '';
+  const headers = new Headers(options.headers || {});
+  if (savedKey) {
+    headers.set('x-gemini-api-key', savedKey);
+  }
+  const res = await fetch(url, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `Erro HTTP ${res.status}`);
@@ -854,11 +859,15 @@ els.btnSavePlanConfig.addEventListener('click', async () => {
 
 els.btnSaveSettings.addEventListener('click', async () => {
   try {
+    const enteredKey = els.geminiApiKeyInput.value.trim();
+    if (enteredKey) {
+      localStorage.setItem('gemini_api_key', enteredKey);
+    }
     const res = await api('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        apiKey: els.geminiApiKeyInput.value.trim(),
+        apiKey: enteredKey,
         geminiModel: els.geminiModelSelect.value,
       }),
     });

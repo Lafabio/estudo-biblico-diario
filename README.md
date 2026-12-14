@@ -50,7 +50,21 @@ npm start
 
 ---
 
-## Deploy gratuito na nuvem (Render) para acessar no Celular/Tablet de qualquer lugar
+## Deploy permanente na nuvem (Vercel + Supabase) — ideal para Celular e Tablet
+
+1. **Crie um projeto gratuito no [Supabase](https://supabase.com):**
+   - Abra **SQL Editor** e execute o script [`supabase/schema.sql`](supabase/schema.sql).
+   - Em **Project Settings → API**, copie `Project URL` (`SUPABASE_URL`) e `service_role` key (`SUPABASE_SERVICE_ROLE_KEY`).
+2. **Publique na [Vercel](https://vercel.com/new):**
+   - Importe o repositório `Lafabio/estudo-biblico-diario`.
+   - Adicione as variáveis de ambiente `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` (e opcionalmente `GEMINI_API_KEY`).
+   - Clique em **Deploy**.
+3. **No Celular ou Tablet:**
+   - Abra o link `https://...vercel.app`, vá em **Bíblia & Configurações**, cole sua `GEMINI_API_KEY` (fica salva no seu navegador) e importe sua Bíblia!
+
+---
+
+## Deploy rápido no Render (alternativa)
 
 1. Acesse [https://render.com/deploy?repo=https://github.com/Lafabio/estudo-biblico-diario](https://render.com/deploy?repo=https://github.com/Lafabio/estudo-biblico-diario)
 2. Crie/entre com sua conta gratuita no Render (conectada ao GitHub).
