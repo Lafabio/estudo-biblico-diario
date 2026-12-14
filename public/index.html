@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Estudo Bíblico Diário • Gemini & Memória</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">📖</div>
+      <div>
+        <h1>Estudo Bíblico Diário</h1>
+        <p id="bibleVersionBadge" class="subtitle">Carregando Bíblia...</p>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="study">Leitura & Estudo</button>
+      <button class="tab" data-tab="schedule">Programa 2 Anos</button>
+      <button class="tab" data-tab="memory">Memória & Correlações</button>
+      <button class="tab" data-tab="history">Histórico</button>
+      <button class="tab" data-tab="settings">Bíblia & Configurações</button>
+    </nav>
+
+    <div class="status-pill" id="apiKeyStatus">
+      <span class="dot"></span>
+      <span id="apiKeyStatusText">Verificando Gemini...</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: LEITURA & ESTUDO -->
+    <section id="tab-study" class="tab-panel active">
+      <div class="study-grid">
+        <!-- COLUNA 1: TEXTO BÍBLICO E PLANO DIÁRIO -->
+        <div class="panel passage-panel">
+          <div class="panel-header">
+            <div>
+              <span class="eyebrow">Leitura de Hoje</span>
+              <h2 id="passageTitle">—</h2>
+            </div>
+            <div class="plan-actions">
+              <button id="btnAdvancePlan" class="btn btn-secondary" title="Marcar como lido e avançar para o próximo trecho">
+                ✓ Concluir & Avançar
+              </button>
+            </div>
+          </div>
+
+          <div class="passage-selector">
+            <select id="selectBook" aria-label="Livro"></select>
+            <input id="inputStartChapter" type="number" min="1" value="1" aria-label="Capítulo inicial" />
+            <span>até</span>
+            <input id="inputEndChapter" type="number" min="1" value="1" aria-label="Capítulo final" />
+            <button id="btnLoadCustomPassage" class="btn btn-outline">Abrir</button>
+            <button id="btnBackToDaily" class="btn btn-ghost" title="Voltar ao trecho do plano diário">Plano Diário</button>
+            <button id="btnPastePassage" class="btn btn-ghost" title="Colar texto de um trecho manualmente">📋 Colar</button>
+          </div>
+
+          <div class="progress-bar-wrap" id="planProgressWrap">
+            <div class="progress-bar-fill" id="planProgressFill"></div>
+            <span id="planProgressText" class="progress-text"></span>
+          </div>
+
+          <details id="passageMetadataBox" class="metadata-box">
+            <summary>📌 Metadados, Notas & Ajuda (jw.org)</summary>
+            <div id="passageMetadataContent" class="metadata-content"></div>
+          </details>
+
+          <div id="passageText" class="bible-text"></div>
+        </div>
+
+        <!-- COLUNA 2: ANÁLISE ESTRUTURADA (5 PILARES) -->
+        <div class="panel analysis-panel">
+          <div class="panel-header">
+            <div>
+              <span class="eyebrow">Extração do Estudo</span>
+              <h2>O que precisamos aprender</h2>
+            </div>
+            <button id="btnAnalyze" class="btn btn-primary">
+              ✨ Analisar com Gemini
+            </button>
+          </div>
+
+          <div id="analysisEmpty" class="empty-state">
+            <p>Clique em <strong>"Analisar com Gemini"</strong> para extrair automaticamente:</p>
+            <ul>
+              <li>💛 <strong>O que isso me ensina sobre Jeová?</strong></li>
+              <li>🏛️ Contexto histórico e propósito</li>
+              <li>👥 Personagens e suas atitudes</li>
+              <li>💡 Lições práticas</li>
+              <li>🧭 Princípios bíblicos para ajustar a vida e tomar decisões</li>
+              <li>🧠 Correlações com sua memória de estudos anteriores</li>
+            </ul>
+          </div>
+
+          <div id="analysisLoading" class="loading-state hidden">
+            <div class="spinner"></div>
+            <p>O Gemini está meditando no trecho e buscando correlações na sua memória...</p>
+          </div>
+
+          <div id="analysisContent" class="analysis-content hidden"></div>
+        </div>
+
+        <!-- COLUNA 3: CHAT INTERATIVO -->
+        <aside class="panel chat-panel">
+          <div class="panel-header">
+            <div>
+              <span class="eyebrow">Espaço Interativo</span>
+              <h2>Chat de Estudo</h2>
+            </div>
+            <button id="btnSaveThoughtFromChat" class="btn btn-ghost" title="Salvar reflexão rápida na memória">
+              + Anotar
+            </button>
+          </div>
+
+          <div class="quick-prompts">
+            <button class="chip" data-prompt="O que esse trecho revela mais profundamente sobre a personalidade de Jeová?">Sobre Jeová</button>
+            <button class="chip" data-prompt="Como posso aplicar os princípios desse trecho em uma decisão prática hoje?">Tomada de decisão</button>
+            <button class="chip" data-prompt="Que correlações existem entre esse trecho e os outros estudos da minha memória?">Correlacionar memória</button>
+          </div>
+
+          <div id="chatMessages" class="chat-messages"></div>
+
+          <form id="chatForm" class="chat-form">
+            <textarea
+              id="chatInput"
+              rows="2"
+              placeholder="Pergunte algo, compartilhe um pensamento ou peça ajuda para tomar uma decisão..."
+            ></textarea>
+            <button type="submit" class="btn btn-primary" id="btnSendChat">Enviar</button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB: PROGRAMA 2 ANOS -->
+    <section id="tab-schedule" class="tab-panel">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">Leitura Suave em 2 Anos</span>
+            <h2>Programa de Leitura da Bíblia</h2>
+            <p class="muted" id="scheduleSummaryText">Carregando programa...</p>
+          </div>
+          <div class="schedule-controls">
+            <select id="scheduleSectionFilter" aria-label="Filtrar categoria">
+              <option value="all">Todas as categorias</option>
+            </select>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="scheduleOnlyPending" />
+              Mostrar só pendentes
+            </label>
+          </div>
+        </div>
+
+        <div class="schedule-legend">
+          <span><span class="marker-red">♦</span> Visão histórica geral dos tratos de Deus com os israelitas</span>
+          <span><span class="marker-blue">●</span> Visão cronológica do desenvolvimento da congregação cristã</span>
+        </div>
+
+        <div id="scheduleContainer" class="schedule-sections"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MEMÓRIA & CORRELAÇÕES -->
+    <section id="tab-memory" class="tab-panel">
+      <div class="memory-layout">
+        <div class="panel complement-card">
+          <span class="eyebrow">Assistente de Pensamento & Decisão</span>
+          <h2>Complementar um pensamento com sua Memória</h2>
+          <p class="muted">
+            Escreva uma reflexão, dúvida ou decisão que você precisa tomar. O Gemini vai cruzar com todos os princípios bíblicos, qualidades de Jeová e anotações já guardados na sua memória.
+          </p>
+          <textarea id="complementInput" rows="3" placeholder="Ex: Estou passando por uma situação difícil no trabalho e preciso decidir com paciência e integridade..."></textarea>
+          <div class="row-actions">
+            <button id="btnComplementThought" class="btn btn-primary">🧠 Correlacionar & Complementar</button>
+            <button id="btnSaveNoteOnly" class="btn btn-outline">💾 Salvar apenas como Anotação</button>
+          </div>
+          <div id="complementResult" class="complement-result hidden"></div>
+        </div>
+
+        <div class="panel memory-bank">
+          <div class="panel-header">
+            <div>
+              <span class="eyebrow">Memória Acumulada</span>
+              <h2>Princípios, Qualidades & Notas</h2>
+            </div>
+            <div class="search-box">
+              <input id="memorySearchInput" type="search" placeholder="Buscar por palavra, tema ou princípio..." />
+              <button id="btnSearchMemory" class="btn btn-outline">Buscar</button>
+            </div>
+          </div>
+
+          <div class="memory-stats" id="memoryStatsBar"></div>
+          <div class="memory-filters">
+            <button class="filter-btn active" data-filter="all">Tudo</button>
+            <button class="filter-btn" data-filter="jehovah">Sobre Jeová</button>
+            <button class="filter-btn" data-filter="principles">Princípios Bíblicos</button>
+            <button class="filter-btn" data-filter="lessons">Lições</button>
+            <button class="filter-btn" data-filter="notes">Minhas Anotações</button>
+          </div>
+          <div id="memoryList" class="memory-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HISTÓRICO -->
+    <section id="tab-history" class="tab-panel">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">Diário Espiritual</span>
+            <h2>Estudos Realizados</h2>
+          </div>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: BÍBLIA & CONFIGURAÇÕES -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="settings-grid">
+        <div class="panel">
+          <span class="eyebrow">Sua Versão da Bíblia</span>
+          <h2>Importar ou Trocar Bíblia</h2>
+          <p class="muted">
+            Você pode enviar um arquivo <strong>.pdf</strong>, <strong>.json</strong>, <strong>.csv</strong> ou <strong>.txt</strong> aqui, ou simplesmente colocá-lo na pasta <code>biblia/</code> do projeto e clicar em escanear.
+          </p>
+
+          <form id="uploadBibleForm" class="stack-form">
+            <label>
+              Nome da versão (ex: Tradução do Novo Mundo, NVI, ACF):
+              <input type="text" id="bibleVersionNameInput" placeholder="Nome da versão" />
+            </label>
+            <label>
+              Arquivo da Bíblia (.pdf, .json, .csv, .txt):
+              <input type="file" id="bibleFileInput" accept=".pdf,.json,.csv,.txt,.md" required />
+            </label>
+            <button type="submit" class="btn btn-primary">📤 Importar Bíblia</button>
+          </form>
+
+          <hr class="divider" />
+          <h3>Arquivos na pasta <code>biblia/</code></h3>
+          <div id="bibliaFolderList" class="biblia-files"></div>
+          <button id="btnScanBiblia" class="btn btn-outline">🔄 Carregar da pasta biblia/</button>
+        </div>
+
+        <div class="panel">
+          <span class="eyebrow">Plano & Inteligência Artificial</span>
+          <h2>Configurações do Estudo e Gemini</h2>
+
+          <div class="stack-form">
+            <label>
+              Capítulos por dia (Plano Sequencial):
+              <input type="number" id="chaptersPerDayInput" min="1" max="10" value="2" />
+            </label>
+            <button id="btnSavePlanConfig" class="btn btn-outline">Salvar ritmo de leitura</button>
+
+            <hr class="divider" />
+
+            <label>
+              Chave da API Gemini (<code>GEMINI_API_KEY</code>):
+              <input type="password" id="geminiApiKeyInput" placeholder="AIza... (deixe em branco para manter a atual)" />
+            </label>
+            <label>
+              Modelo Gemini:
+              <select id="geminiModelSelect">
+                <option value="gemini-2.5-flash">gemini-2.5-flash (Rápido e equilibrado)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (Análise mais profunda)</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+              </select>
+            </label>
+            <button id="btnSaveSettings" class="btn btn-primary">💾 Salvar Configurações Gemini</button>
+            <p id="settingsFeedback" class="feedback-msg"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "estudo-biblico-diario",
+  "version": "1.0.0",
+  "description": "Sistema de leitura e estudo bíblico diário com IA Gemini, memória de princípios e chat interativo.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "csv-parse": "^5.6.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "pdfjs-dist": "^6.5.438"
+  }
+}

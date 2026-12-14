@@ -1,0 +1,51 @@
+# Estudo Bíblico Diário • Gemini & Memória
+
+Aplicativo web local (otimizado para PC e Tablet) para organizar a leitura diária da Bíblia com auxílio da IA Gemini, foco em **"O que isso me ensina sobre Jeová?"**, extração de contexto, personagens, lições, princípios bíblicos para tomada de decisões, memória contínua com correlações e chat interativo.
+
+## Recursos
+
+- **Programa Suave de Leitura em 2 Anos**: 722 dias (~1 a 2 capítulos por dia), organizado em 10 categorias temáticas com marcadores históricos/cronológicos.
+- **5 Pilares do Estudo Diário (IA Gemini)**:
+  1. *O que isso me ensina sobre Jeová?*
+  2. Contexto histórico e propósito
+  3. Personagens e suas atitudes
+  4. Lições práticas
+  5. Princípios bíblicos (ajuste de vida e tomada de decisões)
+- **Memória Contínua & Correlações**: cada estudo e anotação alimenta sua memória local para correlacionar pensamentos e complementar reflexões.
+- **Chat Interativo**: converse sobre o trecho do dia com acesso à sua memória de estudos anteriores.
+- **Múltiplos Formatos de Bíblia**: importe arquivos `.pdf`, `.json`, `.csv` ou `.txt` na pasta `biblia/` ou pela interface web.
+
+---
+
+## Como usar (após baixar do GitHub)
+
+### 1. Pré-requisitos
+- [Node.js](https://nodejs.org/) (v20 ou superior; recomendado v24+)
+
+### 2. Instalação
+```bash
+git clone <URL_DO_REPOSITORIO>
+cd "estudo biblico"
+npm install
+```
+
+### 3. Configurar sua própria chave da API Gemini
+Cada usuário cria gratuitamente sua própria chave no Google AI Studio:
+1. Acesse [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey) e gere sua `GEMINI_API_KEY`.
+2. Copie `.env.example` para `.env` e cole sua chave:
+   ```env
+   GEMINI_API_KEY=sua_chave_aqui
+   ```
+   *(Ou cole diretamente na aba **Bíblia & Configurações** dentro do aplicativo.)*
+
+### 4. Colocar sua Bíblia (opcional)
+- Coloque seu arquivo da Bíblia (`.pdf`, `.json`, `.csv` ou `.txt`) dentro da pasta `biblia/`, ou envie pela aba **Bíblia & Configurações**.
+
+### 5. Iniciar e acessar no Tablet
+```bash
+npm start
+```
+- No PC: abra `http://localhost:3000`
+- No **Tablet** (mesmo Wi-Fi): abra o endereço exibido no terminal (ex: `http://192.168.x.x:3000`) e adicione à tela inicial.
+
+> **Privacidade**: os arquivos `.env`, `data/` (seus estudos, anotações e histórico de chat) e `biblia/` estão no `.gitignore` para nunca expor sua chave de API ou anotações pessoais no GitHub.

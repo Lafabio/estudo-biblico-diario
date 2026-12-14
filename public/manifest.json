@@ -1,0 +1,9 @@
+{
+  "name": "Estudo Bíblico Diário",
+  "short_name": "Estudo Bíblico",
+  "description": "Leitura diária da Bíblia com IA Gemini, memória de princípios e chat interativo.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f4ee",
+  "theme_color": "#2c6e49"
+}
