@@ -48,4 +48,13 @@ npm start
 - No PC: abra `http://localhost:3000`
 - No **Tablet** (mesmo Wi-Fi): abra o endereço exibido no terminal (ex: `http://192.168.x.x:3000`) e adicione à tela inicial.
 
+---
+
+## Deploy gratuito na nuvem (Render) para acessar no Celular/Tablet de qualquer lugar
+
+1. Acesse [https://render.com/deploy?repo=https://github.com/Lafabio/estudo-biblico-diario](https://render.com/deploy?repo=https://github.com/Lafabio/estudo-biblico-diario)
+2. Crie/entre com sua conta gratuita no Render (conectada ao GitHub).
+3. Informe sua `GEMINI_API_KEY` (ou configure depois na aba **Bíblia & Configurações** do próprio app).
+4. Após o deploy, abra o link `https://...onrender.com` no navegador do celular ou tablet e toque em **"Adicionar à tela inicial"**.
+
 > **Privacidade**: os arquivos `.env`, `data/` (seus estudos, anotações e histórico de chat) e `biblia/` estão no `.gitignore` para nunca expor sua chave de API ou anotações pessoais no GitHub.
