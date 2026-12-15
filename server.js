@@ -109,7 +109,7 @@ app.get('/api/state', async (req, res) => {
       hasApiKey: Boolean(getRequestApiKey(req)),
       storageMode: isSupabaseEnabled ? 'supabase' : 'local',
       isCloud: Boolean(process.env.VERCEL),
-      geminiModel: settings.geminiModel || process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+      geminiModel: settings.geminiModel || process.env.GEMINI_MODEL || 'gemini-3.5-flash',
       bibleMeta: {
         versionName: bible.versionName,
         sourceFile: bible.sourceFile,

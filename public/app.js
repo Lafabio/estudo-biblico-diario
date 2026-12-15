@@ -125,7 +125,7 @@ async function loadState() {
 
   // Settings
   els.chaptersPerDayInput.value = data.plan.chaptersPerDay || 2;
-  els.geminiModelSelect.value = data.geminiModel || 'gemini-2.5-flash';
+  els.geminiModelSelect.value = data.geminiModel || 'gemini-3.5-flash';
   els.bibliaFolderList.innerHTML = data.bibliaFiles.length
     ? data.bibliaFiles.map((f) => `<div class="tag">📄 ${escapeHtml(f)}</div>`).join('')
     : '<p class="muted">Nenhum arquivo encontrado na pasta <code>biblia/</code>.</p>';
