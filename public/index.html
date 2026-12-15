@@ -31,6 +31,12 @@
       <span class="dot"></span>
       <span id="apiKeyStatusText">Verificando Gemini...</span>
     </div>
+
+    <div class="user-pill hidden" id="userPill">
+      <span aria-hidden="true">👤</span>
+      <span id="userName"></span>
+      <button class="btn btn-ghost btn-xs" id="btnLogout" type="button">Sair</button>
+    </div>
   </header>
 
   <main class="container">
@@ -283,6 +289,22 @@
       </div>
     </section>
   </main>
+
+  <div id="authOverlay" class="auth-overlay hidden">
+    <div class="auth-card">
+      <div class="brand-icon">📖</div>
+      <h2>Estudo Bíblico Diário</h2>
+      <p class="auth-sub">Entre com seu nome e PIN para acessar seu estudo e suas memórias.</p>
+      <input id="authName" class="auth-input" type="text" placeholder="Seu nome" maxlength="30" autocomplete="username" />
+      <input id="authPin" class="auth-input" type="password" inputmode="numeric" placeholder="PIN (4 a 10 dígitos)" maxlength="10" autocomplete="current-password" />
+      <p id="authError" class="feedback-msg hidden"></p>
+      <div class="auth-actions">
+        <button id="btnAuthLogin" class="btn btn-primary" type="button">Entrar</button>
+        <button id="btnAuthRegister" class="btn btn-outline" type="button">Criar conta</button>
+      </div>
+      <p class="auth-hint">Cada pessoa cria a própria conta: estudo, progresso e memórias ficam separados.</p>
+    </div>
+  </div>
 
   <div id="toast" class="toast hidden"></div>
 

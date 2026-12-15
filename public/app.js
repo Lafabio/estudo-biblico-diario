@@ -59,6 +59,15 @@ const els = {
   btnSaveSettings: document.getElementById('btnSaveSettings'),
   settingsFeedback: document.getElementById('settingsFeedback'),
   toast: document.getElementById('toast'),
+  authOverlay: document.getElementById('authOverlay'),
+  authName: document.getElementById('authName'),
+  authPin: document.getElementById('authPin'),
+  authError: document.getElementById('authError'),
+  btnAuthLogin: document.getElementById('btnAuthLogin'),
+  btnAuthRegister: document.getElementById('btnAuthRegister'),
+  btnLogout: document.getElementById('btnLogout'),
+  userPill: document.getElementById('userPill'),
+  userName: document.getElementById('userName'),
 };
 
 function showToast(msg) {
@@ -81,9 +90,16 @@ async function api(url, options = {}) {
   if (savedKey) {
     headers.set('x-gemini-api-key', savedKey);
   }
+  const sessionToken = localStorage.getItem('session_token');
+  if (sessionToken) {
+    headers.set('x-session-token', sessionToken);
+  }
   const res = await fetch(url, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401) {
+      showAuthOverlay();
+    }
     throw new Error(data.error || `Erro HTTP ${res.status}`);
   }
   return data;
@@ -881,5 +897,86 @@ els.btnSaveSettings.addEventListener('click', async () => {
   }
 });
 
-// Boot
-loadState().catch((err) => showToast(err.message));
+// ---------- Auth (nome + PIN) ----------
+
+function showAuthOverlay() {
+  els.authOverlay.classList.remove('hidden');
+}
+
+function hideAuthOverlay() {
+  els.authOverlay.classList.add('hidden');
+  els.authError.classList.add('hidden');
+  els.authError.textContent = '';
+}
+
+function setUserUi(user) {
+  els.userName.textContent = user ? user.name : '';
+  els.userPill.classList.toggle('hidden', !user);
+}
+
+async function doAuth(mode) {
+  const name = els.authName.value.trim();
+  const pin = els.authPin.value;
+  els.authError.classList.add('hidden');
+  els.authError.textContent = '';
+  try {
+    const data = await api(`/api/auth/${mode}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, pin }),
+    });
+    localStorage.setItem('session_token', data.token);
+    setUserUi(data.user);
+    hideAuthOverlay();
+    els.authPin.value = '';
+    await loadState();
+    showToast(
+      mode === 'register'
+        ? `Conta criada. Bem-vindo(a), ${data.user.name}!`
+        : `Bem-vindo(a), ${data.user.name}!`
+    );
+  } catch (err) {
+    els.authError.textContent = err.message;
+    els.authError.classList.remove('hidden');
+  }
+}
+
+els.btnAuthLogin.addEventListener('click', () => doAuth('login'));
+els.btnAuthRegister.addEventListener('click', () => doAuth('register'));
+
+els.authName.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') els.authPin.focus();
+});
+els.authPin.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') doAuth('login');
+});
+
+els.btnLogout.addEventListener('click', async () => {
+  try {
+    await api('/api/auth/logout', { method: 'POST' });
+  } catch {
+    // Sessão já inválida — segue para o login
+  }
+  localStorage.removeItem('session_token');
+  setUserUi(null);
+  showAuthOverlay();
+  showToast('Você saiu da sua conta.');
+});
+
+async function boot() {
+  const token = localStorage.getItem('session_token');
+  if (token) {
+    try {
+      const me = await api('/api/auth/me');
+      setUserUi(me.user);
+      await loadState();
+      return;
+    } catch {
+      localStorage.removeItem('session_token');
+    }
+  }
+  setUserUi(null);
+  showAuthOverlay();
+}
+
+boot().catch((err) => showToast(err.message));
